@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Nearby – Hyperlocal Shopping</title>
+<meta name="claude:search" content="A hyperlocal grocery shopping app demo in the style of quick-delivery apps. Browse nearby stores and products, add to cart, place a mock order, and use the Admin tab to add or delete stores and products. Data is saved in the browser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4faf6;--card:#fff;--tx:#14231b;--mut:#6b7c72;--pri:#0c831f;--soft:#dff3e5;--bd:#e0ebe4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a14;--card:#18271f;--tx:#e9f4ed;--mut:#93a89b;--pri:#38c256;--soft:#1d3a27;--bd:#2a3d32}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;padding-bottom:140px}
+header{position:sticky;top:0;background:var(--soft);padding:10px 14px;z-index:5}
+header input{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:15px}
+.loc{font-size:12px;color:var(--mut);margin-bottom:6px}
+.sec{padding:14px}h2{margin:0 0 10px;font-size:20px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 14px 4px}
+.chip{flex:none;padding:8px 14px;border-radius:20px;background:var(--card);border:1px solid var(--bd);font-size:14px;color:var(--tx)}
+.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.hero{background:var(--soft);border-radius:20px;padding:14px;margin:14px}
+.row{display:flex;align-items:center;gap:12px;padding:8px 0}
+.em{width:56px;height:56px;border-radius:12px;background:var(--card);display:grid;place-items:center;font-size:30px;flex:none}
+.row .i{flex:1;min-width:0}.n{font-weight:600}.m{font-size:13px;color:var(--mut)}
+.pr{text-align:right}.old{text-decoration:line-through;color:var(--mut);font-size:12px;display:block}
+button{font:inherit;cursor:pointer}
+.add{border:1.5px solid var(--pri);color:var(--pri);background:var(--card);border-radius:10px;padding:6px 16px;font-weight:700}
+.qty{display:inline-flex;align-items:center;background:var(--pri);color:#fff;border-radius:10px}
+.qty button{background:none;border:0;color:#fff;padding:6px 12px;font-size:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px}
+.pc{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px}
+.pc .e{font-size:48px;text-align:center}
+.off{display:inline-block;background:var(--pri);color:#fff;font-size:11px;border-radius:6px;padding:2px 6px}
+.store{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px;margin-bottom:10px}
+.logo{width:52px;height:52px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:28px}
+.del{background:none;border:1px solid #d33;color:#d33;border-radius:8px;padding:4px 10px}
+.frm{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:14px;display:grid;gap:8px}
+.frm input,.frm select{padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:14px;width:100%}
+.pri{background:var(--pri);color:#fff;border:0;border-radius:12px;padding:12px;font-weight:700;width:100%}
+.free{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));text-align:center;background:var(--soft);padding:8px;font-size:14px}
+.cbar{position:fixed;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom,0px));background:var(--pri);color:#fff;border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;font-weight:700}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;border:0;padding:10px 0;color:var(--mut);font-size:12px}nav button.on{color:var(--pri);font-weight:700}
+nav span{display:block;font-size:22px}
+.toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;z-index:9;font-size:14px}
+</style></head><body>
+<header><div class="loc">📍 Delivering to Home · 10 min</div><input id="q" placeholder="Search for ‘Plum Cake’" oninput="S.q=this.value;render()"></header>
+<div id="app"></div><div id="free" class="free">FREE DELIVERY on orders above ₹99</div><div id="cb"></div>
+<nav id="nav"></nav>
+<script>
+// ---- "Backend": async API layer persisted in browser storage (swap for real REST later) ----
+const KEY='hyperlocal_v1';let mem=null;
+const seed=()=>[
+{id:'s1',name:'Fresh Basket',logo:'🥬',products:[
+{id:'p1',name:'Ooty Carrot',desc:'Farm fresh, crunchy',qty:'250 g',price:12,mrp:18,emoji:'🥕'},
+{id:'p2',name:'Ginger (Ingi)',desc:'Aromatic, great for tea',qty:'200 g',price:17,mrp:28,emoji:'🫚'},
+{id:'p3',name:'Onion',desc:'Everyday cooking essential',qty:'1 kg',price:52,mrp:75,emoji:'🧅'}]},
+{id:'s2',name:'Sweet Tooth Bakery',logo:'🍰',products:[
+{id:'p4',name:'Plum Cake',desc:'Rich Christmas fruit cake',qty:'400 g',price:249,mrp:299,emoji:'🎂'},
+{id:'p5',name:'Choco Cream Biscuit',desc:'Dark fantasy filled',qty:'22 g',price:9,mrp:10,emoji:'🍫'},
+{id:'p6',name:'Sweet Bread',desc:'Soft and fluffy',qty:'400 g',price:45,mrp:50,emoji:'🍞'}]},
+{id:'s3',name:'Daily Dairy',logo:'🥛',products:[
+{id:'p7',name:'Farm Eggs',desc:'Protein-rich, white',qty:'6 pcs',price:48,mrp:60,emoji:'🥚'},
+{id:'p8',name:'Pasteurised Butter',desc:'Utterly delicious',qty:'100 g',price:58,mrp:62,emoji:'🧈'},
+{id:'p9',name:'Toned Milk',desc:'Fresh every morning',qty:'500 ml',price:30,mrp:32,emoji:'🥛'}]}];
+const api={
+ async load(){try{const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)}catch(e){}return mem||seed()},
+ async save(d){mem=d;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}return d},
+ async addStore(s){const d=await this.load();d.push({...s,id:'s'+Date.now(),products:[]});return this.save(d)},
+ async delStore(id){return this.save((await this.load()).filter(s=>s.id!==id))},
+ async addProduct(sid,p){const d=await this.load();d.find(s=>s.id===sid).products.push({...p,id:'p'+Date.now()});return this.save(d)},
+ async delProduct(sid,pid){const d=await this.load();const s=d.find(x=>x.id===sid);s.products=s.products.filter(p=>p.id!==pid);return this.save(d)},
+ async order(cart,total){await new Promise(r=>setTimeout(r,600));return{id:'ORD'+Math.floor(Math.random()*90000+10000),total}}
+};
+// ---- Frontend ----
+const S={tab:'home',stores:[],cart:{},q:'',sf:'all'};
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const all=()=>S.stores.flatMap(s=>s.products.map(p=>({...p,sid:s.id,sname:s.name})));
+const vis=()=>all().filter(p=>(S.sf==='all'||p.sid===S.sf)&&(p.name+p.desc+p.sname).toLowerCase().includes(S.q.toLowerCase()));
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),1800)};
+function btn(p){const n=S.cart[p.id]||0;return n?`<span class="qty"><button onclick="chg('${p.id}',-1)">−</button>${n}<button onclick="chg('${p.id}',1)">+</button></span>`:`<button class="add" onclick="chg('${p.id}',1)">ADD</button>`}
+function chg(id,d){S.cart[id]=Math.max(0,(S.cart[id]||0)+d);if(!S.cart[id])delete S.cart[id];render()}
+function chips(){return `<div class="chips"><button class="chip ${S.sf==='all'?'on':''}" onclick="S.sf='all';render()">All stores</button>${S.stores.map(s=>`<button class="chip ${S.sf===s.id?'on':''}" onclick="S.sf='${s.id}';render()">${s.logo} ${esc(s.name)}</button>`).join('')}</div>`}
+function home(){const v=vis();const top=v.slice(0,4);
+ return `<div class="hero"><h2>Most shopped near you</h2>${top.map(p=>`<div class="row"><div class="em">${p.emoji}</div><div class="i"><div class="n">${esc(p.name)}</div><div class="m">${esc(p.qty)}</div></div><div>${btn(p)}</div><div class="pr"><span class="old">₹${p.mrp}</span><b>₹${p.price}</b></div></div>`).join('')||'<div class="m">No products found</div>'}</div>
+ ${chips()}<div class="sec"><h2>Fresh Store</h2></div><div class="grid">${v.map(p=>{const o=Math.round((1-p.price/p.mrp)*100);return `<div class="pc"><div class="e">${p.emoji}</div>${o>0?`<span class="off">${o}% OFF</span>`:''}<div class="n">${esc(p.name)}</div><div class="m">${esc(p.desc)}</div><div class="m">${esc(p.qty)} · ${esc(p.sname)}</div><div class="row" style="justify-content:space-between"><div><span class="old">₹${p.mrp}</span><b>₹${p.price}</b></div>${btn(p)}</div></div>`}).join('')}</div>`}
+function stores(){return `<div class="sec"><h2>Stores near you</h2>${S.stores.map(s=>`<div class="store" onclick="S.sf='${s.id}';S.tab='home';render()"><div class="logo">${s.logo}</div><div><div class="n">${esc(s.name)}</div><div class="m">${s.products.length} products · 10 min</div></div></div>`).join('')||'<div class="m">No stores yet. Add one in Admin.</div>'}</div>`}
+const total=()=>all().reduce((t,p)=>t+(S.cart[p.id]||0)*p.price,0);
+function cart(){const it=all().filter(p=>S.cart[p.id]);const t=total(),fee=t>=99||!t?0:25;
+ if(!it.length)return `<div class="sec"><h2>Cart</h2><div class="m">Your cart is empty.</div></div>`;
+ return `<div class="sec"><h2>Cart</h2>${it.map(p=>`<div class="row"><div class="em">${p.emoji}</div><div class="i"><div class="n">${esc(p.name)}</div><div class="m">${esc(p.sname)}</div></div>${btn(p)}<b>₹${p.price*S.cart[p.id]}</b></div>`).join('')}<p class="m">Items ₹${t} · Delivery ${fee?'₹'+fee:'FREE'}</p><button class="pri" onclick="place()">Place order · ₹${t+fee}</button></div>`}
+async function place(){const r=await api.order(S.cart,total());S.cart={};render();toast('Order '+r.id+' placed ✅')}
+function admin(){const opts=S.stores.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+ return `<div class="sec"><h2>Admin · Manage stores</h2>
+ <div class="frm"><b>Add store</b><input id="sn" placeholder="Store name"><input id="sl" placeholder="Logo emoji, e.g. 🛒" maxlength="4"><button class="pri" onclick="addStore()">Add store</button></div>
+ <div class="frm"><b>Add product</b><select id="ps">${opts}</select><input id="pn" placeholder="Product name"><input id="pd" placeholder="Description"><input id="pq" placeholder="Quantity, e.g. 500 g"><input id="pe" placeholder="Emoji, e.g. 🍎" maxlength="4"><input id="pm" type="number" placeholder="MRP ₹"><input id="pp" type="number" placeholder="Selling price ₹"><button class="pri" onclick="addProd()">Add product</button></div>
+ ${S.stores.map(s=>`<div class="store" style="display:block"><div style="display:flex;gap:12px;align-items:center"><div class="logo">${s.logo}</div><div class="n" style="flex:1">${esc(s.name)}</div><button class="del" onclick="delStore('${s.id}')">Delete</button></div>${s.products.map(p=>`<div class="row"><div class="em" style="width:40px;height:40px;font-size:22px">${p.emoji}</div><div class="i"><div class="n">${esc(p.name)}</div><div class="m">₹${p.price} <s>₹${p.mrp}</s></div></div><button class="del" onclick="delProd('${s.id}','${p.id}')">✕</button></div>`).join('')}</div>`).join('')}</div>`}
+async function refresh(){S.stores=await api.load();render()}
+async function addStore(){const n=$('sn').value.trim();if(!n)return toast('Enter store name');await api.addStore({name:n,logo:$('sl').value.trim()||'🏪'});toast('Store added');refresh()}
+async function delStore(id){if(!confirm('Delete this store and its products?'))return;await api.delStore(id);S.sf='all';refresh()}
+async function addProd(){const n=$('pn').value.trim(),pp=+$('pp').value,pm=+$('pm').value||pp;if(!n||!pp||!$('ps').value)return toast('Fill name, price and store');await api.addProduct($('ps').value,{name:n,desc:$('pd').value,qty:$('pq').value,emoji:$('pe').value||'📦',price:pp,mrp:Math.max(pm,pp)});toast('Product added');refresh()}
+async function delProd(s,p){await api.delProduct(s,p);delete S.cart[p];refresh()}
+function render(){
+ const v={home,stores,cart,admin}[S.tab]();const ph=document.activeElement&&document.activeElement.id;
+ if(S.tab==='admin'&&document.activeElement&&['INPUT','SELECT'].includes(document.activeElement.tagName)){} 
+ $('app').innerHTML=v;
+ const n=Object.values(S.cart).reduce((a,b)=>a+b,0);
+ $('cb').innerHTML=n&&S.tab!=='cart'?`<div class="cbar" onclick="S.tab='cart';render()"><span>${n} item${n>1?'s':''}</span><span>View cart · ₹${total()}</span></div>`:'';
+ $('free').style.display=S.tab==='admin'?'none':'block';
+ document.querySelector('header').style.display=S.tab==='home'?'block':'none';
+ $('nav').innerHTML=[['home','🛒','Home'],['stores','🏪','Stores'],['cart','🧺','Cart'+(n?' ('+n+')':'')],['admin','⚙️','Admin']].map(t=>`<button class="${S.tab===t[0]?'on':''}" onclick="S.tab='${t[0]}';render();scrollTo(0,0)"><span>${t[1]}</span>${t[2]}</button>`).join('')}
+refresh();
+</script></body></html>
